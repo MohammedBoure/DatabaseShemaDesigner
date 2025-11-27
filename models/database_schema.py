@@ -111,23 +111,53 @@ class DatabaseEngine:
         self._connect()
 
     def _connect(self):
+        """Establishes the connection and sets row factory"""
         self.conn = sqlite3.connect(self.path)
+        # This allows accessing columns by name: row['column_name']
         self.conn.row_factory = sqlite3.Row
 
     def execute(self, query: str, params: Tuple = ()) -> None:
-        pass
+        """Executes a single SQL statement (INSERT, UPDATE, DELETE, CREATE)"""
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute(query, params)
+            # Note: We do not commit here automatically to allow transactions.
+        except sqlite3.Error as e:
+            print(f"Database Execution Error: {e}")
+            raise e
 
     def executescript(self, script: str) -> None:
-        pass
+        """Executes a script containing multiple SQL statements"""
+        try:
+            cursor = self.conn.cursor()
+            cursor.executescript(script)
+            self.conn.commit()
+        except sqlite3.Error as e:
+            print(f"Script Execution Error: {e}")
+            raise e
 
     def query(self, query: str, params: Tuple = ()) -> List[Dict[str, Any]]:
-        pass
+        """Executes a SELECT query and returns a list of dictionaries"""
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
+            
+            # Convert sqlite3.Row objects to standard Python dictionaries
+            return [dict(row) for row in rows]
+        except sqlite3.Error as e:
+            print(f"Query Error: {e}")
+            raise e
 
     def commit(self):
-        pass
+        """Commits the current transaction"""
+        if self.conn:
+            self.conn.commit()
 
     def close(self):
-        pass
+        """Closes the database connection"""
+        if self.conn:
+            self.conn.close()
 
 
 class DatabaseSchema:

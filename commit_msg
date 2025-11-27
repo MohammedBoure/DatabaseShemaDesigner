@@ -1,8 +1,8 @@
-feat(models): implement Table methods and add foreign key support
+feat(database): implement DatabaseEngine with dict row factory
 
-- Update `Attribute` class to include `is_foreign_key` property.
-- Update `Attribute.__repr__` to visually indicate foreign keys with `[FK]`.
-- Implement `Table.add_attribute()` with duplicate name validation.
-- Implement `Table.remove_attribute()` logic to delete by ID.
-- Implement `Table.get_primary_key()` to retrieve the PK attribute.
-- Implement `Table.get_foreign_keys()` to return a list of FK attributes.
+- Initialize SQLite connection with `sqlite3.Row` factory.
+- Implement `execute()` for single SQL statements.
+- Implement `executescript()` for bulk SQL execution.
+- Implement `query()` with automatic conversion of rows to Python dictionaries.
+- Add `commit()` and `close()` wrapper methods.
+- Add basic error handling for SQL operations.
