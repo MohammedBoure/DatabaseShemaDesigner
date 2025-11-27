@@ -13,7 +13,6 @@ class CanvasWidget(QWidget):
     delete_table_requested = Signal(str)
     view_data_requested = Signal(str)
     
-    # UI Signals
     mouse_moved = Signal(int, int) 
     zoom_changed = Signal(float)
     scroll_requested = Signal(int, int)
@@ -22,17 +21,15 @@ class CanvasWidget(QWidget):
         super().__init__()
         self.setAcceptDrops(True)
         self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.StrongFocus) 
+        self.setFocusPolicy(Qt.StrongFocus)
         
-        # Zoom & Pan Settings
         self.zoom_level = 1.0
         self.grid_size = 20
         self.logical_width = 4000
         self.logical_height = 4000
         
-        # Panning State
         self.panning_active = False
-        self.space_pressed = False  # <--- NEW: Track Space Key separately
+        self.space_pressed = False
         self.last_pan_pos = QPoint()
 
         self.update_canvas_size()
@@ -40,7 +37,6 @@ class CanvasWidget(QWidget):
         self.blocks = {} 
         self.connectors = [] 
         
-        # Linking State
         self.linking_mode = False
         self.temp_line_start = None
         self.temp_line_end = None
@@ -51,16 +47,11 @@ class CanvasWidget(QWidget):
         h = int(self.logical_height * self.zoom_level)
         self.setFixedSize(w, h)
 
-    # ==========================
-    # Zoom Logic (Wheel + Ctrl)
-    # ==========================
     def wheelEvent(self, event):
         if event.modifiers() & Qt.ControlModifier:
             delta = event.angleDelta().y()
-            if delta > 0:
-                self.zoom_in()
-            else:
-                self.zoom_out()
+            if delta > 0: self.zoom_in()
+            else: self.zoom_out()
             event.accept()
         else:
             super().wheelEvent(event)
@@ -69,22 +60,14 @@ class CanvasWidget(QWidget):
         if zoom < 0.2 or zoom > 3.0: return
         self.zoom_level = zoom
         self.update_canvas_size()
-        
         for block in self.blocks.values():
             block.update_zoom(self.zoom_level)
-            
         self.zoom_changed.emit(self.zoom_level)
         self.update()
 
-    def zoom_in(self):
-        self.set_zoom(self.zoom_level + 0.1)
+    def zoom_in(self): self.set_zoom(self.zoom_level + 0.1)
+    def zoom_out(self): self.set_zoom(self.zoom_level - 0.1)
 
-    def zoom_out(self):
-        self.set_zoom(self.zoom_level - 0.1)
-
-    # ==========================
-    # Pan Logic (Space + Drag)
-    # ==========================
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Space:
             if not self.space_pressed:
@@ -100,18 +83,13 @@ class CanvasWidget(QWidget):
             self.setCursor(Qt.ArrowCursor)
         super().keyReleaseEvent(event)
 
-    # ==========================
-    # Mouse Events
-    # ==========================
     def mousePressEvent(self, event):
-        # 1. Panning Mode
         if self.panning_active or (event.button() == Qt.MiddleButton):
             self.last_pan_pos = event.globalPos()
             self.setCursor(Qt.ClosedHandCursor)
             self.panning_active = True
             return
 
-        # 2. Linking Mode (Right Click)
         if event.button() == Qt.RightButton:
             child = self.childAt(event.pos())
             block = None
@@ -134,32 +112,26 @@ class CanvasWidget(QWidget):
     def mouseMoveEvent(self, event):
         self.mouse_moved.emit(event.pos().x(), event.pos().y())
 
-        # 1. Handle Panning
         if self.panning_active and (event.buttons() & (Qt.LeftButton | Qt.MiddleButton)):
             delta = event.globalPos() - self.last_pan_pos
             self.last_pan_pos = event.globalPos()
             self.scroll_requested.emit(-delta.x(), -delta.y())
             return
 
-        # 2. Handle Linking
         if self.linking_mode:
             self.temp_line_end = event.pos()
-            self.update()
+            self.update() # Continuous repaint for drag line
 
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        # 1. Panning Release
         if self.panning_active:
-            # FIX: Check internal state `space_pressed` instead of `event.key()`
-            if self.space_pressed:
-                self.setCursor(Qt.OpenHandCursor) # Revert to hover hand
+            if self.space_pressed: self.setCursor(Qt.OpenHandCursor)
             else:
                 self.panning_active = False
                 self.setCursor(Qt.ArrowCursor)
             return
 
-        # 2. Linking Release
         if self.linking_mode and event.button() == Qt.RightButton:
             child = self.childAt(event.pos())
             target_block = None
@@ -180,19 +152,25 @@ class CanvasWidget(QWidget):
 
         super().mouseReleaseEvent(event)
 
-    # ... (Rest of drawing logic remains the same) ...
     def add_table_block(self, table_obj):
         if table_obj.id in self.blocks:
             self.remove_table_block(table_obj.id)
+
         block = TableBlock(table_obj, self)
         block.update_zoom(self.zoom_level)
+        
+        # Connect signals
         block.position_changed.connect(self.update_lines)
         block.edit_requested.connect(self.edit_table_requested.emit)
         block.delete_requested.connect(self.delete_table_requested.emit)
         block.view_data_requested.connect(self.view_data_requested.emit)
+        
         self.blocks[table_obj.id] = block
         block.show()
-        self.update()
+        
+        # --- FIX: Force repaint immediately ---
+        self.update() 
+        QApplication.processEvents() # Ensure UI draws it now
 
     def remove_table_block(self, table_id):
         if table_id in self.blocks:
@@ -205,8 +183,14 @@ class CanvasWidget(QWidget):
             self.blocks[table_id].header.setText(f" {new_name}")
 
     def refresh_table_block(self, table_id):
+        """Updates attributes and forces visual refresh"""
         if table_id in self.blocks:
+            # 1. Update Content
             self.blocks[table_id].refresh_attributes()
+            # 2. Recalculate Size (Important!)
+            self.blocks[table_id].adjustSize() 
+            # 3. Redraw Canvas (Important for lines!)
+            self.update() 
 
     def clear_all(self):
         for block in self.blocks.values():
@@ -217,7 +201,7 @@ class CanvasWidget(QWidget):
         
     def add_connector(self, relationship):
         self.connectors.append(relationship)
-        self.update()
+        self.update() # Force repaint
         
     def remove_connector(self, rel_id):
         self.connectors = [r for r in self.connectors if r.id != rel_id]
@@ -230,17 +214,23 @@ class CanvasWidget(QWidget):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        self.draw_grid(painter)
         
+        self.draw_grid(painter)
+
         pen = QPen(QColor("#555"), 2 * self.zoom_level)
         painter.setPen(pen)
+
         for rel in self.connectors:
             if rel.source_table.id in self.blocks and rel.target_table.id in self.blocks:
                 s = self.blocks[rel.source_table.id]
                 t = self.blocks[rel.target_table.id]
+                
+                # Dynamic Center Calculation based on current size
                 start = s.pos() + QPoint(s.width()//2, s.height()//2)
                 end = t.pos() + QPoint(t.width()//2, t.height()//2)
+                
                 painter.drawLine(start, end)
+                
                 mid = (start + end) / 2
                 font = painter.font()
                 font.setPointSize(max(8, int(10 * self.zoom_level)))

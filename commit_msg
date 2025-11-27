@@ -1,6 +1,5 @@
-feat(ui): implement interactive SQL terminal console
+fix(controllers): enforce full canvas refresh on table add/edit operations
 
-- Add `views/sql_terminal.py` featuring a custom `TerminalWidget` that mimics a command-line interface (CLI) with prompt protection and dark theme.
-- Implement logic in `SQLController` to execute raw queries and format results as ASCII text tables.
-- Add a "SQL Terminal" button to the `MainWindow` status bar for quick access.
-- Wire terminal signals in `MainController` to enable real-time query execution.
+- Update `TableController.add_new_table` and `edit_table` to use `_refresh_entire_canvas_view()` instead of partial updates.
+- Fix visual bug where tables rendered with incorrect geometry/styling immediately after creation.
+- Ensure relationships and foreign key columns are visually synchronized instantly without requiring a manual refresh.
