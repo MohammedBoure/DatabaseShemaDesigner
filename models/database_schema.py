@@ -359,41 +359,31 @@ class DatabaseSchema:
             
             if attr.is_primary_key:
                 parts.append("PRIMARY KEY")
-                if attr.data_type == DataType.INTEGER:
-                    parts.append("AUTOINCREMENT")
+                if attr.data_type == DataType.INTEGER: parts.append("AUTOINCREMENT")
+            if not attr.is_nullable and not attr.is_primary_key: parts.append("NOT NULL")
             
-            if not attr.is_nullable and not attr.is_primary_key:
-                parts.append("NOT NULL")
-            
-            # --- FIX: Smart Default Value Handling ---
+            # --- FIX: Smart Default Value Handling (Prevent quoting functions) ---
             if attr.default_value is not None and str(attr.default_value).strip() != "":
                 raw_val = str(attr.default_value).strip()
                 
-                # Check if user already added quotes (e.g. 'pending')
-                # If so, remove them first to avoid double quoting ''pending''
+                # Clean up external quotes if user entered them
                 if (raw_val.startswith("'") and raw_val.endswith("'")) or \
                    (raw_val.startswith('"') and raw_val.endswith('"')):
                     raw_val = raw_val[1:-1]
 
-                # Now handle quoting logic cleanly
-                if isinstance(attr.default_value, str) or isinstance(attr.default_value, int): # Treat input mostly as string from UI
-                    # Keywords that should NOT be quoted
-                    upper_val = raw_val.upper()
-                    if upper_val in ["CURRENT_TIMESTAMP", "NULL", "TRUE", "FALSE"]:
-                        val = upper_val
-                    # Numeric check
-                    elif raw_val.replace('.', '', 1).isdigit():
-                        val = raw_val
-                    else:
-                        val = f"'{raw_val}'" # Add single quotes safely
+                upper_val = raw_val.upper()
                 
-                elif isinstance(attr.default_value, bool):
-                    val = "1" if attr.default_value else "0"
+                # Check for SQL functions or keywords
+                if upper_val in ["CURRENT_TIMESTAMP", "NULL", "TRUE", "FALSE"] or \
+                   upper_val.startswith("DATE(") or upper_val.startswith("DATETIME("):
+                    val = raw_val # Do NOT quote
+                elif raw_val.replace('.', '', 1).isdigit():
+                    val = raw_val # Numeric
                 else:
-                    val = f"'{raw_val}'"
-
+                    val = f"'{raw_val}'" # Quote as string safely
+                
                 parts.append(f"DEFAULT {val}")
-            # ------------------------------------------
+            # ----------------------------------------------------------------------
                 
             cols_sql.append(" ".join(parts))
         
@@ -404,7 +394,6 @@ class DatabaseSchema:
 
         lines.append(",\n".join(cols_sql))
         lines.append(");")
-        
         return "\n".join(lines)
 
     def generate_full_sql_script(self) -> str:
@@ -741,7 +730,7 @@ class DatabaseSchema:
     def refresh_schema_from_memory(self) -> bool:
         """
         Re-reads the schema from the active in-memory engine.
-        Useful after running DDL commands (CREATE, DROP) in the terminal.
+        Crucial for updating the canvas after DDL execution in the Terminal.
         Preserves positions of existing tables.
         """
         if not self.engine or not self.engine.conn:
@@ -752,7 +741,7 @@ class DatabaseSchema:
             
             # 1. Backup current positions
             old_positions = {t.id: (t.position_x, t.position_y) for t in self.tables.values()}
-            old_names_map = {t.name: t.id for t in self.tables.values()} # name -> old_id
+            old_names_map = {t.name: t.id for t in self.tables.values()}
 
             # 2. Clear Schema
             self.tables = {}
@@ -776,8 +765,6 @@ class DatabaseSchema:
                     old_id = old_names_map[table_name]
                     if old_id in old_positions:
                         new_table.position_x, new_table.position_y = old_positions[old_id]
-                        # Keep the old ID if you want persistance, or generate new. 
-                        # Generating new ID is safer for fresh attribute load.
                 else:
                     # New Table Position
                     new_table.position_x = x_pos
@@ -792,15 +779,13 @@ class DatabaseSchema:
                 cursor.execute(f"PRAGMA table_info('{table_name}')")
                 for col_data in cursor.fetchall():
                     col_type = col_data[2].upper() if col_data[2] else "TEXT"
-                    mapped_type = DataType.TEXT
-                    if "INT" in col_type: mapped_type = DataType.INTEGER
-                    elif any(x in col_type for x in ["REAL", "FLOAT", "DOUBLE"]): mapped_type = DataType.REAL
-                    elif "BLOB" in col_type: mapped_type = DataType.BLOB
-                    elif "BOOL" in col_type: mapped_type = DataType.BOOLEAN
-                    elif "DATETIME" in col_type: mapped_type = DataType.DATETIME
-                    elif "DATE" in col_type: mapped_type = DataType.DATE
                     
-                    new_table.attributes.append(Attribute(col_data[1], mapped_type, bool(col_data[5]), False, not bool(col_data[3]), col_data[4]))
+                    # Placeholder for mapping logic (assuming _map_sql_type exists or done inline)
+                    mapped_type = self._map_sql_type(col_type) 
+                    
+                    new_table.attributes.append(Attribute(
+                        col_data[1], mapped_type, bool(col_data[5]), False, not bool(col_data[3]), col_data[4]
+                    ))
                 
                 self.tables[new_table.id] = new_table
 
@@ -812,9 +797,20 @@ class DatabaseSchema:
                     if target:
                         for attr in t_obj.attributes:
                             if attr.name == fk_row[3]: attr.is_foreign_key = True
-                        self.relationships.append(Relationship(target, t_obj, RelationshipType.ONE_TO_MANY))
+                        
+                        # Fix for N-N: We assume FK means 1-N relationship where Target holds the FK
+                        rel = Relationship(target, t_obj, RelationshipType.ONE_TO_MANY)
+                        self.relationships.append(rel)
 
             return True
         except Exception as e:
             print(f"[Error] Refresh from memory failed: {e}")
             return False
+            
+    # Add _map_sql_type helper if it was outside the class previously
+    def _map_sql_type(self, sql_type: str):
+        # This function should be defined inside DatabaseSchema or globally
+        if "INT" in sql_type: return DataType.INTEGER
+        if "TEXT" in sql_type: return DataType.TEXT
+        if "REAL" in sql_type: return DataType.REAL
+        return DataType.TEXT

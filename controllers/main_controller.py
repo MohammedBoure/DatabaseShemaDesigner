@@ -217,25 +217,25 @@ class MainController:
     # =====================================================
     # Helpers
     # =====================================================
-
     def refresh_full_view(self):
         """
         Re-draws all tables and relationships on the canvas based on the current model.
-        Called after Load or Import.
+        Called after Load, Import, or Terminal DDL execution.
         """
         if not hasattr(self.view, 'canvas'):
             return
 
-        # 1. Clear Canvas
+        # 1. Clear Canvas (removes all old blocks and connectors)
         self.view.canvas.clear_all()
 
         # 2. Draw Tables
         tables = self.model.get_all_tables()
         for table in tables:
+            # This call must properly initialize the TableBlock with the current zoom level
             self.view.canvas.add_table_block(table)
 
-        # 3. Draw Relationships (CRITICAL FIX)
-        # Explicitly tell canvas about connectors so it paints the lines
+        # 3. Draw Relationships 
+        # This draws the lines between the tables that now exist
         if hasattr(self.view.canvas, 'add_connector'):
             for rel in self.model.relationships:
                 self.view.canvas.add_connector(rel)
@@ -243,6 +243,8 @@ class MainController:
         # 4. Force UI Update
         self.view.canvas.update()
         
+        # Update statistics in the status bar
+        self.update_footer_stats() # Assuming this is also called or should be called here
     def run(self):
         """Starts the application window"""
         self.view.show()

@@ -1,6 +1,17 @@
-fix(ui): improve icon rendering and layout handling
+feat(terminal): implement interactive CLI with schema synchronization and execution fix
 
-- Update `create_modern_icon` to support drawing overlays (e.g., zoom indicators) separately from the main emoji to prevent text clipping.
-- Resolve `AttributeError` in `mouseReleaseEvent` by tracking Space key state manually.
-- Add `source_db_path` initialization in `DatabaseSchema` to fix save errors.
-- Ensure database connection is closed before `ATTACH` operation in import logic to prevent locking issues.
+This commit introduces the full interactive SQL Terminal feature (black screen console) and resolves critical synchronization and execution bugs associated with multi-statement input.
+
+**Key Features & Improvements:**
+
+- **Interactive Terminal:** Added `SQLTerminalDialog` and custom `TerminalWidget` supporting multi-line command input (terminated by semicolon ';') and protected command history.
+- **Live Schema Sync:** Implemented DDL detection in `SQLController` and wired the `schema_changed` signal to `MainController`, enabling the visual canvas to update immediately after executing `CREATE TABLE`, `DROP TABLE`, etc.
+- **CLI Output:** Added robust ASCII table formatting logic for displaying query results in a terminal-like environment.
+- **Accessibility:** Enabled standard keyboard (Ctrl+C) and context menu copy/paste functionality within the console.
+- **CLI Utilities:** Added support for immediate, semicolon-free commands (`CLEAR`, `CLS`).
+
+**Critical Fixes:**
+
+- **Execution Flow:** Refactored `execute_terminal_command` to correctly distinguish between DDL/DML (executed via `executescript` as a block) and multiple sequential `SELECT` statements (executed individually) to resolve the fatal "You can only execute one statement at a time" error when complex blocks were entered.
+- **DDL Syntax:** Fixed quoting bug in `generate_create_table_sql` where SQL functions (`datetime('now')`, `CURRENT_TIMESTAMP`) were incorrectly wrapped in single quotes, preventing table creation.
+- **UI Styling:** Resolved visual glitches in zoom icons by using an overlay rendering technique to prevent text collision.
