@@ -1,7 +1,1 @@
-feat: scaffold initial MVC project structure
-
-- Initialize PySide6 application entry point (main.py).
-- Setup MVC architecture directories (controllers, views, models).
-- Create base Controller classes (Main, SQL, Table, Relationship).
-- Create initial View widgets (MainWindow, Canvas, SQLPanel, QueryPanel).
-- Add requirements.txt.
+update(README): README.md File Setup 
