@@ -2,6 +2,7 @@
 from typing import List, Dict, Any
 from models.database_schema import DatabaseSchema
 from views.sql_tools import SQLViewerDialog, QueryExecutorDialog
+from views.sql_terminal import SQLTerminalDialog
 
 class SQLController:
     """
@@ -13,6 +14,79 @@ class SQLController:
         self.main_window = view
         self.sql_dialog = None
         self.query_dialog = None
+        self.terminal_dialog = None
+        
+    
+    
+    def show_terminal(self):
+        """Opens the black-screen SQL terminal"""
+        if self.terminal_dialog is None:
+            self.terminal_dialog = SQLTerminalDialog(self.main_window)
+            # Connect the custom signal from the terminal widget
+            self.terminal_dialog.terminal.command_entered.connect(self.execute_terminal_command)
+        
+        self.terminal_dialog.show()
+        self.terminal_dialog.raise_()
+        self.terminal_dialog.activateWindow()
+
+    def execute_terminal_command(self, query_text):
+        """Executes a command from the terminal and formats the output as text"""
+        try:
+            # 1. Sync
+            self.model.apply_schema_to_temp_db()
+            
+            # 2. Execute
+            results = self.model.execute_sql_query(query_text)
+            
+            # 3. Format Output (Text Table)
+            formatted_output = self._format_results_as_text(results)
+            self.terminal_dialog.write(formatted_output)
+
+        except Exception as e:
+            self.terminal_dialog.write(f"Error: {str(e)}")
+
+    def _format_results_as_text(self, rows: List[Dict[str, Any]]) -> str:
+        """Helper to convert list of dicts to a pretty text table"""
+        if not rows:
+            return "Query executed successfully. No results returned."
+
+        headers = list(rows[0].keys())
+        
+        # Calculate column widths
+        col_widths = {h: len(h) for h in headers}
+        for row in rows:
+            for h in headers:
+                val_len = len(str(row[h]))
+                if val_len > col_widths[h]:
+                    col_widths[h] = val_len
+
+        # Build Separator
+        separator = "+"
+        for h in headers:
+            separator += "-" * (col_widths[h] + 2) + "+"
+            
+        # Build Output
+        output = [separator]
+        
+        # Header Row
+        header_str = "|"
+        for h in headers:
+            header_str += f" {h:<{col_widths[h]}} |"
+        output.append(header_str)
+        output.append(separator)
+        
+        # Data Rows
+        for row in rows:
+            row_str = "|"
+            for h in headers:
+                val = str(row[h]) if row[h] is not None else "NULL"
+                row_str += f" {val:<{col_widths[h]}} |"
+            output.append(row_str)
+            
+        output.append(separator)
+        output.append(f"({len(rows)} rows)")
+        
+        return "\n".join(output)
 
     def show_sql_dialog(self):
         try:

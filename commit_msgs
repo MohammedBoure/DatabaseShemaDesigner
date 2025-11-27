@@ -161,3 +161,11 @@ This commit introduces the full graphical user interface and connects it with th
 **4. General:**
 - Updated `main.py` to launch the application in maximized mode.
 - Refactored project structure to remove unused side panels in favor of modal dialogs for better UX.
+-----
+
+feat(ui): implement interactive SQL terminal console
+
+- Add `views/sql_terminal.py` featuring a custom `TerminalWidget` that mimics a command-line interface (CLI) with prompt protection and dark theme.
+- Implement logic in `SQLController` to execute raw queries and format results as ASCII text tables.
+- Add a "SQL Terminal" button to the `MainWindow` status bar for quick access.
+- Wire terminal signals in `MainController` to enable real-time query execution.

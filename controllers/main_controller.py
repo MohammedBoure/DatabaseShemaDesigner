@@ -24,18 +24,21 @@ class MainController:
 
         # 2. Connect Signals (The Wiring)
         self.connect_signals()
+        
+        # 3. Initial Stats Update
+        self.update_footer_stats()
 
     def connect_signals(self):
         """Connects UI events to the specific sub-controllers"""
         
         # -------------------------------------------------------
-        # A. File Operations (Menu Bar)
+        # A. File Operations (Menu Bar & Toolbar)
         # -------------------------------------------------------
-        if hasattr(self.view, 'actionSave'):
-            self.view.actionSave.triggered.connect(self.save_project)
+        if hasattr(self.view, 'actionSaveProject'):
+            self.view.actionSaveProject.triggered.connect(self.save_project)
         
-        if hasattr(self.view, 'actionOpen'):
-            self.view.actionOpen.triggered.connect(self.load_project)
+        if hasattr(self.view, 'actionOpenProject'):
+            self.view.actionOpenProject.triggered.connect(self.load_project)
 
         if hasattr(self.view, 'actionImportDB'):
             self.view.actionImportDB.triggered.connect(self.import_database)
@@ -49,43 +52,38 @@ class MainController:
         if hasattr(self.view, 'actionSaveToDB'):
             self.view.actionSaveToDB.triggered.connect(self.save_changes_to_db)
             
-        if hasattr(self.view, 'actionSaveProject'):
-            self.view.actionSaveProject.triggered.connect(self.save_project)
-            
-        if hasattr(self.view, 'actionOpenProject'):
-            self.view.actionOpenProject.triggered.connect(self.load_project)
-            
         if hasattr(self.view, 'actionSaveAsDB'):
             self.view.actionSaveAsDB.triggered.connect(self.save_as_new_db)
 
         # -------------------------------------------------------
-        # B. Table Operations
+        # B. Table Operations (Intercept to update stats)
         # -------------------------------------------------------
-        # Toolbar: Add Table
+        # Toolbar: Add Table (Connect to wrapper to update stats)
         if hasattr(self.view, 'btn_add_table'): 
-            self.view.btn_add_table.triggered.connect(self.table_ctrl.add_new_table)
+            self.view.btn_add_table.triggered.connect(self.handle_add_table)
         
         # Canvas Signals (Forwarded from TableBlock)
         if hasattr(self.view, 'canvas'):
-            # Edit Table (Right Click -> Edit)
+            # Edit Table
             self.view.canvas.edit_table_requested.connect(self.table_ctrl.edit_table)
-            # Delete Table (Right Click -> Delete)
-            self.view.canvas.delete_table_requested.connect(self.table_ctrl.delete_table)
-            # View Data (Right Click -> View Data) -> Goes to SQL Controller
+            # Delete Table (Connect to wrapper)
+            self.view.canvas.delete_table_requested.connect(self.handle_delete_table)
+            # View Data
             self.view.canvas.view_data_requested.connect(self.sql_ctrl.view_table_data)
 
         # -------------------------------------------------------
         # C. Relationship Operations
         # -------------------------------------------------------
         if hasattr(self.view, 'canvas'):
-            # Created via Drag & Drop
-            self.view.canvas.relationship_created.connect(self.rel_ctrl.create_relationship)
+            # Created via Drag & Drop (Connect to wrapper)
+            self.view.canvas.relationship_created.connect(self.handle_create_rel)
+            
             # Deleted (if implemented in UI)
             if hasattr(self.view.canvas, 'relationship_deleted'):
                 self.view.canvas.relationship_deleted.connect(self.rel_ctrl.delete_relationship)
 
         # -------------------------------------------------------
-        # D. SQL & Query Operations (Toolbar Buttons)
+        # D. SQL & Query Operations (Toolbar & Footer)
         # -------------------------------------------------------
         # Toolbar: View SQL Code
         if hasattr(self.view, 'btn_view_sql'):
@@ -94,7 +92,37 @@ class MainController:
         # Toolbar: Run Query
         if hasattr(self.view, 'btn_run_query'):
             self.view.btn_run_query.triggered.connect(self.sql_ctrl.show_query_dialog)
+            
+        # Footer: SQL Terminal Button
+        if hasattr(self.view, 'btn_toggle_sql'):
+            self.view.btn_toggle_sql.clicked.connect(self.sql_ctrl.show_terminal)
 
+    # =====================================================
+    # State & Stats Management (Wrappers)
+    # =====================================================
+    
+    def handle_add_table(self):
+        self.table_ctrl.add_new_table()
+        self.update_footer_stats()
+
+    def handle_delete_table(self, table_id):
+        self.table_ctrl.delete_table(table_id)
+        self.update_footer_stats()
+
+    def handle_create_rel(self, source, target, rtype):
+        self.rel_ctrl.create_relationship(source, target, rtype)
+        self.update_footer_stats()
+
+    def update_footer_stats(self):
+        """Calculates stats and sends to View"""
+        t_count = len(self.model.tables)
+        r_count = len(self.model.relationships)
+        
+        # Determine current active file path (JSON or SQLite)
+        current_path = self.model.file_path if self.model.file_path else self.model.source_db_path
+        
+        if hasattr(self.view, 'update_stats_display'):
+            self.view.update_stats_display(t_count, r_count, current_path)
 
     # =====================================================
     # Global Operations (File I/O)
@@ -108,6 +136,7 @@ class MainController:
 
         if self.model.save_to_sqlite():
             self.view.show_status(f"Saved to DB: {self.model.source_db_path}", success=True)
+            self.update_footer_stats()
         else:
             self.view.show_error("Failed to save to database.")
 
@@ -120,6 +149,7 @@ class MainController:
             if self.model.save_to_sqlite(file_path):
                 self.model.source_db_path = file_path # Update current source
                 self.view.show_status(f"Database saved to: {file_path}", success=True)
+                self.update_footer_stats()
             else:
                 self.view.show_error("Failed to save new database.")
 
@@ -131,6 +161,7 @@ class MainController:
         if file_path:
             if self.model.save_to_file(file_path):
                 self.view.show_status("Project saved successfully.", success=True)
+                self.update_footer_stats()
             else:
                 self.view.show_error("Failed to save project.")
 
@@ -149,6 +180,7 @@ class MainController:
                 # 3. Re-draw everything
                 self.refresh_full_view()
                 self.view.show_status("Project loaded successfully.", success=True)
+                self.update_footer_stats()
             else:
                 self.view.show_error("Failed to load project.")
 
@@ -164,6 +196,7 @@ class MainController:
             if self.model.import_from_existing_db(file_path):
                 self.refresh_full_view()
                 self.view.show_status("Database imported successfully.", success=True)
+                self.update_footer_stats()
             else:
                 self.view.show_error("Failed to import database.")
 
@@ -207,28 +240,6 @@ class MainController:
         # 4. Force UI Update
         self.view.canvas.update()
         
-        # NOTE: We do NOT call sql_ctrl.refresh_sql() because SQLController 
-        # now uses on-demand dialogs, not a persistent side panel.
-        
-    def save_changes_to_db(self):
-        """Saves changes back to the source SQLite file"""
-        # 1. Check if we have a source file
-        if not self.model.source_db_path:
-            # If not, treat as "Save As"
-            file_path, _ = QFileDialog.getSaveFileName(
-                self.view, "Save As SQLite DB", "", "SQLite Files (*.db *.sqlite)"
-            )
-            if not file_path:
-                return
-            self.model.source_db_path = file_path
-
-        # 2. Perform Save
-        if self.model.save_to_sqlite():
-            self.view.show_status(f"Saved to DB: {self.model.source_db_path}", success=True)
-        else:
-            self.view.show_error("Failed to save to database.")
-
     def run(self):
         """Starts the application window"""
         self.view.show()
-        
