@@ -1,16 +1,12 @@
-chore(dev-tools): add inspect_db.py utility for database debugging
+Initialize database schema models and structure
 
-Add a standalone development utility script to inspect SQLite database
-structure and sample data during development.
+Added core classes for database schema handling, including:
+- Attribute, Table, Relationship, RelationshipType, DataType
+- DatabaseEngine for SQLite interactions
+- DatabaseSchema as the main schema container
 
-- Connects to any .db file (or :memory:)
-- Prints table list, schema (PRAGMA table_info), row count
-- Shows up to 10 sample rows in readable dict format
-- Uses sqlite3.Row factory for named column access
-- Placed in dev_tools/ as it is not part of the final application
+Prepared method signatures for table management, relationship management,
+SQL generation, temporary database execution, and persistence.
 
-This tool is intended for quick forensic/debugging of generated or
-temporary databases while implementing SQL generation and query execution
-features. It will not be shipped with the released app.
-
-Location: dev_tools/inspect_db.py
+This commit sets the foundation for implementing full functionality
+in upcoming commits.

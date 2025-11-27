@@ -17,3 +17,17 @@ temporary databases while implementing SQL generation and query execution
 features. It will not be shipped with the released app.
 
 Location: dev_tools/inspect_db.py
+-----
+
+Initialize database schema models and structure
+
+Added core classes for database schema handling, including:
+- Attribute, Table, Relationship, RelationshipType, DataType
+- DatabaseEngine for SQLite interactions
+- DatabaseSchema as the main schema container
+
+Prepared method signatures for table management, relationship management,
+SQL generation, temporary database execution, and persistence.
+
+This commit sets the foundation for implementing full functionality
+in upcoming commits.
