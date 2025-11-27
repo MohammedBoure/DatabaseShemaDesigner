@@ -1,12 +1,7 @@
-Initialize database schema models and structure
+feat: scaffold initial MVC project structure
 
-Added core classes for database schema handling, including:
-- Attribute, Table, Relationship, RelationshipType, DataType
-- DatabaseEngine for SQLite interactions
-- DatabaseSchema as the main schema container
-
-Prepared method signatures for table management, relationship management,
-SQL generation, temporary database execution, and persistence.
-
-This commit sets the foundation for implementing full functionality
-in upcoming commits.
+- Initialize PySide6 application entry point (main.py).
+- Setup MVC architecture directories (controllers, views, models).
+- Create base Controller classes (Main, SQL, Table, Relationship).
+- Create initial View widgets (MainWindow, Canvas, SQLPanel, QueryPanel).
+- Add requirements.txt.
