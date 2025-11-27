@@ -1,1 +1,7 @@
-update(README): README.md File Setup 
+Add SQLite schema import functionality and __repr__ methods to models
+
+- Implement `import_schema_from_db` to load tables and columns from an SQLite file
+- Map SQLite column types to internal `DataType` enum values
+- Create `Table` and `Attribute` objects for each table and column discovered
+- Add `__repr__` methods to `Table` and `Attribute` classes for clearer debugging output
+- Add test driver to print imported schema for a specified database file

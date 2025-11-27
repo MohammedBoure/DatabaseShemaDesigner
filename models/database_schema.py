@@ -33,6 +33,13 @@ class Attribute:
         self.is_primary_key = is_primary_key
         self.is_nullable = is_nullable
         self.default_value = default_value
+        
+    def __repr__(self):
+        # Representation for printing
+        pk_str = " [PK]" if self.is_primary_key else ""
+        null_str = "NULL" if self.is_nullable else "NOT NULL"
+        def_str = f" DEFAULT({self.default_value})" if self.default_value is not None else ""
+        return f"    - {self.name} ({self.data_type.name}) {null_str}{pk_str}{def_str}"
 
 
 class Table:
@@ -43,6 +50,9 @@ class Table:
         self.attributes: List[Attribute] = []
         self.position_x: float = 0.0   # For visual placement on canvas
         self.position_y: float = 0.0
+        
+    def __repr__(self):
+        return f"Table: {self.name}"
 
     def add_attribute(self, attr: Attribute) -> None:
         pass
