@@ -1,7 +1,8 @@
-Add SQLite schema import functionality and __repr__ methods to models
+feat(models): implement Table methods and add foreign key support
 
-- Implement `import_schema_from_db` to load tables and columns from an SQLite file
-- Map SQLite column types to internal `DataType` enum values
-- Create `Table` and `Attribute` objects for each table and column discovered
-- Add `__repr__` methods to `Table` and `Attribute` classes for clearer debugging output
-- Add test driver to print imported schema for a specified database file
+- Update `Attribute` class to include `is_foreign_key` property.
+- Update `Attribute.__repr__` to visually indicate foreign keys with `[FK]`.
+- Implement `Table.add_attribute()` with duplicate name validation.
+- Implement `Table.remove_attribute()` logic to delete by ID.
+- Implement `Table.get_primary_key()` to retrieve the PK attribute.
+- Implement `Table.get_foreign_keys()` to return a list of FK attributes.

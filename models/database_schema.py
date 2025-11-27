@@ -25,21 +25,23 @@ class Attribute:
     """Represents a single column/attribute in a table"""
     def __init__(self, name: str, data_type: DataType,
                  is_primary_key: bool = False,
+                 is_foreign_key: bool = False, 
                  is_nullable: bool = True,
                  default_value: Any = None):
         self.id = str(uuid.uuid4())
         self.name = name
         self.data_type = data_type
         self.is_primary_key = is_primary_key
+        self.is_foreign_key = is_foreign_key
         self.is_nullable = is_nullable
         self.default_value = default_value
         
     def __repr__(self):
-        # Representation for printing
         pk_str = " [PK]" if self.is_primary_key else ""
+        fk_str = " [FK]" if self.is_foreign_key else ""
         null_str = "NULL" if self.is_nullable else "NOT NULL"
         def_str = f" DEFAULT({self.default_value})" if self.default_value is not None else ""
-        return f"    - {self.name} ({self.data_type.name}) {null_str}{pk_str}{def_str}"
+        return f"    - {self.name} ({self.data_type.name}) {null_str}{pk_str}{fk_str}{def_str}"
 
 
 class Table:
@@ -48,23 +50,37 @@ class Table:
         self.id = str(uuid.uuid4())
         self.name = name
         self.attributes: List[Attribute] = []
-        self.position_x: float = 0.0   # For visual placement on canvas
+        self.position_x: float = 0.0
         self.position_y: float = 0.0
         
     def __repr__(self):
-        return f"Table: {self.name}"
+        return f"Table: {self.name} ({len(self.attributes)} columns)"
 
     def add_attribute(self, attr: Attribute) -> None:
-        pass
+        """Adds a new attribute to the table after checking for duplicates."""
+        for existing_attr in self.attributes:
+            if existing_attr.name == attr.name:
+                raise ValueError(f"Attribute '{attr.name}' already exists in table '{self.name}'")
+        self.attributes.append(attr)
 
     def remove_attribute(self, attr_id: str) -> bool:
-        pass
+        """Removes an attribute by its ID."""
+        for i, attr in enumerate(self.attributes):
+            if attr.id == attr_id:
+                del self.attributes[i]
+                return True
+        return False
 
     def get_primary_key(self) -> Optional[Attribute]:
-        pass
+        """Returns the first attribute marked as Primary Key."""
+        for attr in self.attributes:
+            if attr.is_primary_key:
+                return attr
+        return None
 
     def get_foreign_keys(self) -> List[Attribute]:
-        pass
+        """Returns a list of all attributes marked as Foreign Keys."""
+        return [attr for attr in self.attributes if attr.is_foreign_key]
 
 
 class Relationship:
