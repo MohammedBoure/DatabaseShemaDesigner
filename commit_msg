@@ -1,9 +1,7 @@
-feat(controllers): implement SQLController with type hinting and error handling
+feat(controllers): implement Table and Relationship controllers with tests
 
-- Add explicit type hinting for `DatabaseSchema` to improve IDE support.
-- Implement `refresh_sql` to generate scripts from the model and update the UI.
-- Implement `execute_query_from_ui` to handle query execution flow:
-  1. Retrieve text from UI.
-  2. Sync schema to temp DB.
-  3. Execute query via Model.
-  4. Return results or handle errors.
+- Implement `TableController` to handle adding, deleting, and renaming tables via the View.
+- Implement `RelationshipController` to handle linking tables and updating UI for Foreign Keys.
+- Add logic to automatically refresh table blocks in UI when a 1-N relationship adds an FK column.
+- Add logic to draw Junction Tables in UI when an N-N relationship is created.
+- Add unit tests using Mocks to verify controller interaction with View and Model.
