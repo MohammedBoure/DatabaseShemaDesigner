@@ -737,3 +737,84 @@ class DatabaseSchema:
         except Exception as e:
             print(f"[Error] Failed to save database: {e}")
             return False
+        
+    def refresh_schema_from_memory(self) -> bool:
+        """
+        Re-reads the schema from the active in-memory engine.
+        Useful after running DDL commands (CREATE, DROP) in the terminal.
+        Preserves positions of existing tables.
+        """
+        if not self.engine or not self.engine.conn:
+            return False
+
+        try:
+            cursor = self.engine.conn.cursor()
+            
+            # 1. Backup current positions
+            old_positions = {t.id: (t.position_x, t.position_y) for t in self.tables.values()}
+            old_names_map = {t.name: t.id for t in self.tables.values()} # name -> old_id
+
+            # 2. Clear Schema
+            self.tables = {}
+            self.relationships = []
+
+            # 3. Read Tables from Memory
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+            tables_data = cursor.fetchall()
+
+            x_pos, y_pos = 50, 50
+            x_gap, y_gap = 240, 300
+            cols_limit = 4
+            col_counter = 0
+
+            for table_row in tables_data:
+                table_name = table_row[0]
+                new_table = Table(table_name)
+                
+                # Restore position if table existed, else new layout
+                if table_name in old_names_map:
+                    old_id = old_names_map[table_name]
+                    if old_id in old_positions:
+                        new_table.position_x, new_table.position_y = old_positions[old_id]
+                        # Keep the old ID if you want persistance, or generate new. 
+                        # Generating new ID is safer for fresh attribute load.
+                else:
+                    # New Table Position
+                    new_table.position_x = x_pos
+                    new_table.position_y = y_pos
+                    col_counter += 1
+                    if col_counter >= cols_limit:
+                        col_counter = 0; x_pos = 50; y_pos += y_gap
+                    else:
+                        x_pos += x_gap
+
+                # Read Columns
+                cursor.execute(f"PRAGMA table_info('{table_name}')")
+                for col_data in cursor.fetchall():
+                    col_type = col_data[2].upper() if col_data[2] else "TEXT"
+                    mapped_type = DataType.TEXT
+                    if "INT" in col_type: mapped_type = DataType.INTEGER
+                    elif any(x in col_type for x in ["REAL", "FLOAT", "DOUBLE"]): mapped_type = DataType.REAL
+                    elif "BLOB" in col_type: mapped_type = DataType.BLOB
+                    elif "BOOL" in col_type: mapped_type = DataType.BOOLEAN
+                    elif "DATETIME" in col_type: mapped_type = DataType.DATETIME
+                    elif "DATE" in col_type: mapped_type = DataType.DATE
+                    
+                    new_table.attributes.append(Attribute(col_data[1], mapped_type, bool(col_data[5]), False, not bool(col_data[3]), col_data[4]))
+                
+                self.tables[new_table.id] = new_table
+
+            # 4. Read Relationships
+            for t_obj in self.tables.values():
+                cursor.execute(f"PRAGMA foreign_key_list('{t_obj.name}')")
+                for fk_row in cursor.fetchall():
+                    target = self.find_table_by_name(fk_row[2])
+                    if target:
+                        for attr in t_obj.attributes:
+                            if attr.name == fk_row[3]: attr.is_foreign_key = True
+                        self.relationships.append(Relationship(target, t_obj, RelationshipType.ONE_TO_MANY))
+
+            return True
+        except Exception as e:
+            print(f"[Error] Refresh from memory failed: {e}")
+            return False

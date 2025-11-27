@@ -96,6 +96,9 @@ class MainController:
         # Footer: SQL Terminal Button
         if hasattr(self.view, 'btn_toggle_sql'):
             self.view.btn_toggle_sql.clicked.connect(self.sql_ctrl.show_terminal)
+            
+        self.sql_ctrl.schema_changed.connect(self.refresh_full_view)
+        self.sql_ctrl.schema_changed.connect(self.update_footer_stats)
 
     # =====================================================
     # State & Stats Management (Wrappers)

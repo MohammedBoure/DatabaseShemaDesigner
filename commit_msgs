@@ -184,3 +184,11 @@ fix(ui): improve icon rendering and layout handling
 - Resolve `AttributeError` in `mouseReleaseEvent` by tracking Space key state manually.
 - Add `source_db_path` initialization in `DatabaseSchema` to fix save errors.
 - Ensure database connection is closed before `ATTACH` operation in import logic to prevent locking issues.
+-----
+
+fix(ui): improve icon rendering and layout handling
+
+- Update `create_modern_icon` to support drawing overlays (e.g., zoom indicators) separately from the main emoji to prevent text clipping.
+- Resolve `AttributeError` in `mouseReleaseEvent` by tracking Space key state manually.
+- Add `source_db_path` initialization in `DatabaseSchema` to fix save errors.
+- Ensure database connection is closed before `ATTACH` operation in import logic to prevent locking issues.
