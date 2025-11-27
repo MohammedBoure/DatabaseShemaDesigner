@@ -4,6 +4,7 @@ import uuid
 from typing import List, Dict, Any, Optional, Tuple
 from enum import Enum
 import os
+import json
 
 
 class DataType(Enum):
@@ -161,11 +162,6 @@ class DatabaseEngine:
             self.conn.close()
 
 
-import sqlite3
-import uuid
-import json
-from typing import List, Dict, Any, Optional, Tuple
-from enum import Enum
 
 # Assuming you have these imported from your previous files
 # from models.database_schema import Table, Attribute, Relationship, RelationshipType, DatabaseEngine, DataType
@@ -173,10 +169,11 @@ from enum import Enum
 class DatabaseSchema:
     """Main model class that holds the entire schema – SQLite Ready"""
     def __init__(self):
-        self.tables: Dict[str, Table] = {}              # id -> Table
+        self.tables: Dict[str, Table] = {}             
         self.relationships: List[Relationship] = []
         self.file_path: Optional[str] = None
-        self.engine: Optional[DatabaseEngine] = None    # Will hold live SQLite connection
+        self.source_db_path: Optional[str] = None
+        self.engine: Optional[DatabaseEngine] = None   
 
     # ========================
     # Table Management
@@ -323,33 +320,51 @@ class DatabaseSchema:
         
         cols_sql = []
         for attr in table.attributes:
-            # E.g., "id INTEGER PRIMARY KEY"
             parts = [f"    {attr.name} {attr.data_type.value}"]
             
             if attr.is_primary_key:
                 parts.append("PRIMARY KEY")
                 if attr.data_type == DataType.INTEGER:
-                    parts.append("AUTOINCREMENT") # SQLite specific
+                    parts.append("AUTOINCREMENT")
             
             if not attr.is_nullable and not attr.is_primary_key:
                 parts.append("NOT NULL")
             
-            if attr.default_value is not None:
-                val = attr.default_value
-                if isinstance(val, str):
-                    val = f"'{val}'"
+            # --- FIX: Smart Default Value Handling ---
+            if attr.default_value is not None and str(attr.default_value).strip() != "":
+                raw_val = str(attr.default_value).strip()
+                
+                # Check if user already added quotes (e.g. 'pending')
+                # If so, remove them first to avoid double quoting ''pending''
+                if (raw_val.startswith("'") and raw_val.endswith("'")) or \
+                   (raw_val.startswith('"') and raw_val.endswith('"')):
+                    raw_val = raw_val[1:-1]
+
+                # Now handle quoting logic cleanly
+                if isinstance(attr.default_value, str) or isinstance(attr.default_value, int): # Treat input mostly as string from UI
+                    # Keywords that should NOT be quoted
+                    upper_val = raw_val.upper()
+                    if upper_val in ["CURRENT_TIMESTAMP", "NULL", "TRUE", "FALSE"]:
+                        val = upper_val
+                    # Numeric check
+                    elif raw_val.replace('.', '', 1).isdigit():
+                        val = raw_val
+                    else:
+                        val = f"'{raw_val}'" # Add single quotes safely
+                
+                elif isinstance(attr.default_value, bool):
+                    val = "1" if attr.default_value else "0"
+                else:
+                    val = f"'{raw_val}'"
+
                 parts.append(f"DEFAULT {val}")
+            # ------------------------------------------
                 
             cols_sql.append(" ".join(parts))
         
-        # Add Foreign Key Constraints at the bottom
         fks = table.get_foreign_keys()
         for fk in fks:
-            # Infer referenced table from name (simple heuristic: user_id -> users)
-            # In a production app, you would use the Relationship object to find the exact parent.
-            # Here is a basic implementation assuming standard naming convention:
-            referenced_table = fk.name.replace("_id", "") + "s" # e.g. user -> users
-            # Or simplified:
+            referenced_table = fk.name.replace("_id", "") + "s" 
             cols_sql.append(f"    FOREIGN KEY({fk.name}) REFERENCES {referenced_table}(id)")
 
         lines.append(",\n".join(cols_sql))
@@ -537,18 +552,20 @@ class DatabaseSchema:
     
     def import_from_existing_db(self, db_path: str) -> bool:
         """
-        Imports schema (tables and columns) from an existing SQLite database file.
-        This will populate self.tables with the imported structure.
+        Imports schema AND DATA from an existing SQLite database.
+        Safely handles connections to avoid database locks.
         """
         if not os.path.exists(db_path):
             print(f"[Error] Database file not found: {db_path}")
             return False
 
         try:
+            # --- Part 1: Import Schema (Structure) ---
+            # Connect to source just to read structure
             conn = sqlite3.connect(db_path)
             cursor = conn.cursor()
             
-            # 1. Clear current schema (Optional: remove this if you want to merge)
+            # 1. Clear current schema in Model
             self.tables = {}
             self.relationships = []
             
@@ -556,16 +573,31 @@ class DatabaseSchema:
             cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
             tables_data = cursor.fetchall()
 
+            # Auto Layout Variables
+            x_pos = 50
+            y_pos = 50
+            x_gap = 240
+            y_gap = 300
+            cols_limit = 4
+            col_counter = 0
+
+            # 3. Build Table Objects
             for table_row in tables_data:
                 table_name = table_row[0]
-                
-                # Create Table object using the class method
-                # Note: We use self.create_table manually to avoid the duplicate check error 
-                # if we were looping, but since we cleared dict, we can just instantiate directly.
                 new_table = Table(table_name)
                 
-                # 3. Fetch column details using PRAGMA
-                # Result tuple: (cid, name, type, notnull, dflt_value, pk)
+                # Layout
+                new_table.position_x = x_pos
+                new_table.position_y = y_pos
+                col_counter += 1
+                if col_counter >= cols_limit:
+                    col_counter = 0
+                    x_pos = 50
+                    y_pos += y_gap
+                else:
+                    x_pos += x_gap
+
+                # Columns
                 cursor.execute(f"PRAGMA table_info('{table_name}')")
                 columns_data = cursor.fetchall()
                 
@@ -576,41 +608,97 @@ class DatabaseSchema:
                     default_val = col_data[4]
                     is_pk = bool(col_data[5])
 
-                    # Map SQLite types to our Enum DataType
-                    mapped_type = DataType.TEXT # Default fallback
-                    if "INT" in col_type_str:
-                        mapped_type = DataType.INTEGER
-                    elif any(x in col_type_str for x in ["REAL", "FLOAT", "DOUBLE"]):
-                        mapped_type = DataType.REAL
-                    elif "BLOB" in col_type_str:
-                        mapped_type = DataType.BLOB
-                    elif "BOOL" in col_type_str:
-                        mapped_type = DataType.BOOLEAN
-                    elif "DATETIME" in col_type_str:
-                        mapped_type = DataType.DATETIME
-                    elif "DATE" in col_type_str:
-                        mapped_type = DataType.DATE
+                    mapped_type = DataType.TEXT
+                    if "INT" in col_type_str: mapped_type = DataType.INTEGER
+                    elif any(x in col_type_str for x in ["REAL", "FLOAT", "DOUBLE"]): mapped_type = DataType.REAL
+                    elif "BLOB" in col_type_str: mapped_type = DataType.BLOB
+                    elif "BOOL" in col_type_str: mapped_type = DataType.BOOLEAN
+                    elif "DATETIME" in col_type_str: mapped_type = DataType.DATETIME
+                    elif "DATE" in col_type_str: mapped_type = DataType.DATE
 
-                    # Create Attribute object
-                    attr = Attribute(
-                        name=col_name,
-                        data_type=mapped_type,
-                        is_primary_key=is_pk,
-                        is_nullable=not is_not_null, # notnull=1 means nullable=False
-                        default_value=default_val
-                        # Note: We cannot easily detect 'is_foreign_key' from PRAGMA table_info alone
-                        # SQLite stores FKs in 'PRAGMA foreign_key_list', handled separately below if needed.
-                    )
-                    
+                    attr = Attribute(col_name, mapped_type, is_pk, False, not is_not_null, default_val)
                     new_table.attributes.append(attr)
-
-                # Add to schema
+                
                 self.tables[new_table.id] = new_table
+
+            # 4. Import Relationships
+            for t_obj in self.tables.values():
+                cursor.execute(f"PRAGMA foreign_key_list('{t_obj.name}')")
+                fks = cursor.fetchall()
+                for fk_row in fks:
+                    target_table_name = fk_row[2]
+                    source_col_name = fk_row[3]
+                    target_table = self.find_table_by_name(target_table_name)
+                    if target_table:
+                        for attr in t_obj.attributes:
+                            if attr.name == source_col_name:
+                                attr.is_foreign_key = True
+                        rel = Relationship(target_table, t_obj, RelationshipType.ONE_TO_MANY)
+                        self.relationships.append(rel)
+
+            # --- CRITICAL FIX: Close connection BEFORE Attach ---
+            conn.close() 
             
-            conn.close()
-            self.file_path = db_path # Optional: remember where we imported from
+            # --- Part 2: Import Data (Copy Rows) ---
+            # 1. Initialize the internal temporary engine
+            self.create_temporary_database()
+            
+            # 2. Create the empty tables in the temp DB
+            self.apply_schema_to_temp_db()
+            
+            # 3. Copy data using ATTACH
+            if self.engine and self.engine.conn:
+                try:
+                    # Note: Handle Windows paths correctly for SQLite
+                    safe_path = db_path.replace('\\', '/')
+                    self.engine.execute(f"ATTACH DATABASE '{safe_path}' AS source_db")
+                    
+                    for t in self.tables.values():
+                        try:
+                            self.engine.execute(f"INSERT INTO main.{t.name} SELECT * FROM source_db.{t.name}")
+                        except Exception as copy_error:
+                            print(f"[Warning] Could not copy data for table {t.name}: {copy_error}")
+                    
+                    self.engine.execute("DETACH DATABASE source_db")
+                    print("[Info] Data copied successfully.")
+                    
+                except Exception as e:
+                    print(f"[Error] Data copy failed: {e}")
+
+            self.file_path = db_path
+            self.source_db_path = db_path
             return True
 
         except Exception as e:
             print(f"[Error] Import failed: {e}")
+            return False
+        
+    def save_to_sqlite(self, target_path: str = None) -> bool:
+        """
+        Saves the current in-memory database (Schema + Data) to a SQLite file.
+        Uses SQLite Backup API for safety.
+        """
+        path = target_path if target_path else self.source_db_path
+        
+        if not path:
+            print("[Error] No target path specified for saving DB.")
+            return False
+
+        if not self.engine or not self.engine.conn:
+            print("[Error] No active database engine.")
+            return False
+
+        try:
+            # 1. Connect to the target file
+            dest_conn = sqlite3.connect(path)
+            
+            # 2. Backup memory DB to file (This overwrites the file with current state)
+            self.engine.conn.backup(dest_conn)
+            
+            dest_conn.close()
+            print(f"[Info] Database successfully saved to: {path}")
+            return True
+            
+        except Exception as e:
+            print(f"[Error] Failed to save database: {e}")
             return False

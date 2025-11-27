@@ -1,8 +1,28 @@
-feat(controllers): implement MainController orchestration and file I/O
+feat(ui): implement complete GUI with advanced modeling tools and data management
 
-- Initialize `MainController` to act as the central mediator.
-- Instantiate and manage `TableController`, `RelationshipController`, and `SQLController`.
-- Implement global actions: `save_project`, `load_project`, `import_database`, and `export_sql`.
-- Wire View signals (Menubar, Buttons) to specific controller actions.
-- Implement `refresh_full_view` to redraw the canvas after loading or importing data.
-- Add unit tests with `unittest.mock` to verify signal connection and file handling logic.
+This commit introduces the full graphical user interface and connects it with the backend logic, transforming the project into a functional database designer.
+
+**Key Changes:**
+
+**1. User Interface (Views):**
+- **Main Window:** Implemented a professional layout with infinite scrolling canvas, dynamic rulers, and grid background.
+- **Canvas:** Added support for Drag & Drop table positioning, Zooming (Ctrl+Wheel), Panning (Space+Drag), and interactive relationship drawing (Right-Click Drag).
+- **Table Block:** Designed visual table blocks with gradient headers, Primary/Foreign key indicators (🔑/🔗), and context menus.
+- **Dialogs:** - Added `TableDialog` for creating/editing tables with detailed attribute and relationship management tabs.
+  - Added `SQLViewerDialog` for viewing and copying generated SQL scripts.
+  - Added `QueryExecutorDialog` providing a full CRUD interface (View, Add, Edit, Delete rows) for table data.
+
+**2. Controllers (Logic):**
+- **MainController:** Orchestrates the application, handling global actions (Save/Load JSON, Import/Export SQLite) and signal wiring.
+- **TableController:** Manages table lifecycle (Create, Edit, Delete) and synchronizes changes with the canvas.
+- **SQLController:** Manages SQL generation and execution, including the logic for saving data edits back to the database.
+
+**3. Backend (Models):**
+- **Import Logic:** Enhanced `import_from_existing_db` to import both Schema (structure) and Data (rows) using `ATTACH DATABASE` for efficiency.
+- **Export Logic:** Added `save_to_sqlite` using the SQLite Backup API to safely save changes to the source file.
+- **SQL Generation:** Fixed syntax errors in `generate_create_table_sql` regarding default value quoting.
+- **Auto-Layout:** Added an algorithm to automatically arrange imported tables in a grid pattern.
+
+**4. General:**
+- Updated `main.py` to launch the application in maximized mode.
+- Refactored project structure to remove unused side panels in favor of modal dialogs for better UX.
