@@ -1,7 +1,8 @@
-feat(controllers): implement Table and Relationship controllers with tests
+feat(controllers): implement MainController orchestration and file I/O
 
-- Implement `TableController` to handle adding, deleting, and renaming tables via the View.
-- Implement `RelationshipController` to handle linking tables and updating UI for Foreign Keys.
-- Add logic to automatically refresh table blocks in UI when a 1-N relationship adds an FK column.
-- Add logic to draw Junction Tables in UI when an N-N relationship is created.
-- Add unit tests using Mocks to verify controller interaction with View and Model.
+- Initialize `MainController` to act as the central mediator.
+- Instantiate and manage `TableController`, `RelationshipController`, and `SQLController`.
+- Implement global actions: `save_project`, `load_project`, `import_database`, and `export_sql`.
+- Wire View signals (Menubar, Buttons) to specific controller actions.
+- Implement `refresh_full_view` to redraw the canvas after loading or importing data.
+- Add unit tests with `unittest.mock` to verify signal connection and file handling logic.
