@@ -85,3 +85,11 @@ feat(core): implement full DatabaseSchema lifecycle
 - Implement `apply_schema_to_temp_db` to run schema on live SQLite engine.
 - Add JSON persistence (save/load schema).
 - Verify full lifecycle with comprehensive tests.
+-----
+
+feat(models): integrate reverse engineering logic into DatabaseSchema
+
+- Move schema import logic from `helpers.py` to `DatabaseSchema.import_from_existing_db`.
+- Enable populating the schema instance directly from an existing SQLite file.
+- Implement automatic mapping from SQLite types to internal `DataType` enum.
+- Add comprehensive test case in `test_schema_full.py` to verify importing tables and columns from a legacy database.

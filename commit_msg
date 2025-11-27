@@ -1,9 +1,6 @@
-feat(core): implement full DatabaseSchema lifecycle
+feat(models): integrate reverse engineering logic into DatabaseSchema
 
-- Add `DatabaseSchema` class to manage tables and relationships.
-- Implement automatic Foreign Key generation for 1-N and 1-1 relationships.
-- Implement Junction Table creation for N-N relationships.
-- Implement SQL generation (`CREATE TABLE`, `FOREIGN KEY`).
-- Implement `apply_schema_to_temp_db` to run schema on live SQLite engine.
-- Add JSON persistence (save/load schema).
-- Verify full lifecycle with comprehensive tests.
+- Move schema import logic from `helpers.py` to `DatabaseSchema.import_from_existing_db`.
+- Enable populating the schema instance directly from an existing SQLite file.
+- Implement automatic mapping from SQLite types to internal `DataType` enum.
+- Add comprehensive test case in `test_schema_full.py` to verify importing tables and columns from a legacy database.

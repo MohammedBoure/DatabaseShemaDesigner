@@ -3,6 +3,7 @@ import sqlite3
 import uuid
 from typing import List, Dict, Any, Optional, Tuple
 from enum import Enum
+import os
 
 
 class DataType(Enum):
@@ -514,3 +515,83 @@ class DatabaseSchema:
             if table.name.lower() == name.lower():
                 return table
         return None
+    
+    def import_from_existing_db(self, db_path: str) -> bool:
+        """
+        Imports schema (tables and columns) from an existing SQLite database file.
+        This will populate self.tables with the imported structure.
+        """
+        if not os.path.exists(db_path):
+            print(f"[Error] Database file not found: {db_path}")
+            return False
+
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+            
+            # 1. Clear current schema (Optional: remove this if you want to merge)
+            self.tables = {}
+            self.relationships = []
+            
+            # 2. Fetch all table names
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+            tables_data = cursor.fetchall()
+
+            for table_row in tables_data:
+                table_name = table_row[0]
+                
+                # Create Table object using the class method
+                # Note: We use self.create_table manually to avoid the duplicate check error 
+                # if we were looping, but since we cleared dict, we can just instantiate directly.
+                new_table = Table(table_name)
+                
+                # 3. Fetch column details using PRAGMA
+                # Result tuple: (cid, name, type, notnull, dflt_value, pk)
+                cursor.execute(f"PRAGMA table_info('{table_name}')")
+                columns_data = cursor.fetchall()
+                
+                for col_data in columns_data:
+                    col_name = col_data[1]
+                    col_type_str = col_data[2].upper() if col_data[2] else "TEXT"
+                    is_not_null = bool(col_data[3])
+                    default_val = col_data[4]
+                    is_pk = bool(col_data[5])
+
+                    # Map SQLite types to our Enum DataType
+                    mapped_type = DataType.TEXT # Default fallback
+                    if "INT" in col_type_str:
+                        mapped_type = DataType.INTEGER
+                    elif any(x in col_type_str for x in ["REAL", "FLOAT", "DOUBLE"]):
+                        mapped_type = DataType.REAL
+                    elif "BLOB" in col_type_str:
+                        mapped_type = DataType.BLOB
+                    elif "BOOL" in col_type_str:
+                        mapped_type = DataType.BOOLEAN
+                    elif "DATETIME" in col_type_str:
+                        mapped_type = DataType.DATETIME
+                    elif "DATE" in col_type_str:
+                        mapped_type = DataType.DATE
+
+                    # Create Attribute object
+                    attr = Attribute(
+                        name=col_name,
+                        data_type=mapped_type,
+                        is_primary_key=is_pk,
+                        is_nullable=not is_not_null, # notnull=1 means nullable=False
+                        default_value=default_val
+                        # Note: We cannot easily detect 'is_foreign_key' from PRAGMA table_info alone
+                        # SQLite stores FKs in 'PRAGMA foreign_key_list', handled separately below if needed.
+                    )
+                    
+                    new_table.attributes.append(attr)
+
+                # Add to schema
+                self.tables[new_table.id] = new_table
+            
+            conn.close()
+            self.file_path = db_path # Optional: remember where we imported from
+            return True
+
+        except Exception as e:
+            print(f"[Error] Import failed: {e}")
+            return False

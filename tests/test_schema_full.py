@@ -151,6 +151,62 @@ def run_tests():
     print("\n" + "=" * 60)
     print("              Full Lifecycle Test Completed")
     print("=" * 60)
+    
+    
+    # ---------------------------------------------------------
+    # 7. Test: Reverse Engineering (Import from DB)
+    # ---------------------------------------------------------
+    print("\n[Step 7] Testing Import from Existing DB (Reverse Engineering)...")
+    import_db_path = "example.db"
+    
+    # 1. Create a dummy legacy DB (simulate an existing file)
+    try:
+        if os.path.exists(import_db_path):
+            os.remove(import_db_path)
+            
+        conn = sqlite3.connect(import_db_path)
+        conn.execute("CREATE TABLE legacy_users (id INTEGER PRIMARY KEY, email TEXT NOT NULL, age INTEGER)")
+        conn.execute("CREATE TABLE legacy_logs (log_id INTEGER PRIMARY KEY, message TEXT)")
+        conn.close()
+        print("   -> Created temporary legacy DB for testing.")
+    except Exception as e:
+        print(f"   [FAIL] Could not create temp DB: {e}")
+        return
+
+    # 2. Try to Import it using our Schema
+    # NOTE: Ensure you have added 'import_from_existing_db' to DatabaseSchema class first!
+    import_schema = DatabaseSchema()
+    
+    if hasattr(import_schema, 'import_from_existing_db'):
+        if import_schema.import_from_existing_db(import_db_path):
+            print(f"   [PASS] Function executed successfully on '{import_db_path}'.")
+            
+            # 3. Verify content
+            tables = import_schema.get_all_tables()
+            table_names = [t.name for t in tables]
+            
+            if "legacy_users" in table_names and "legacy_logs" in table_names:
+                print(f"   [PASS] Found expected tables: {table_names}")
+                
+                # Verify columns for legacy_users
+                t_legacy = import_schema.find_table_by_name("legacy_users")
+                attrs = [a.name for a in t_legacy.attributes]
+                
+                # Check specifics
+                if "email" in attrs and "age" in attrs:
+                     print("   [PASS] Columns imported correctly for 'legacy_users'.")
+                     print(f"   -> Details: {t_legacy.attributes}")
+                else:
+                     print(f"   [FAIL] Missing columns in 'legacy_users'. Found: {attrs}")
+            else:
+                print(f"   [FAIL] Tables missing or names incorrect. Found: {table_names}")
+                
+        else:
+            print("   [FAIL] Import function returned False.")
+    else:
+        print("   [WARNING] Method 'import_from_existing_db' not found in DatabaseSchema. Did you add it?")
+
+    print(f"   [INFO] Test DB kept at: {import_db_path}")
 
 if __name__ == "__main__":
     run_tests()
