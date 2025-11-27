@@ -74,3 +74,14 @@ feat(database): implement DatabaseEngine with dict row factory
 - Implement `query()` with automatic conversion of rows to Python dictionaries.
 - Add `commit()` and `close()` wrapper methods.
 - Add basic error handling for SQL operations.
+-----
+
+feat(core): implement full DatabaseSchema lifecycle
+
+- Add `DatabaseSchema` class to manage tables and relationships.
+- Implement automatic Foreign Key generation for 1-N and 1-1 relationships.
+- Implement Junction Table creation for N-N relationships.
+- Implement SQL generation (`CREATE TABLE`, `FOREIGN KEY`).
+- Implement `apply_schema_to_temp_db` to run schema on live SQLite engine.
+- Add JSON persistence (save/load schema).
+- Verify full lifecycle with comprehensive tests.
