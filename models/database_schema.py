@@ -225,25 +225,60 @@ class DatabaseSchema:
     # ========================
     # Relationship Management
     # ========================
+    # models/database_schema.py
+
     def create_relationship(self,
                             source_table_id: str,
                             target_table_id: str,
-                            rel_type: RelationshipType) -> Relationship:
-        """Creates a relationship and automatically updates Foreign Keys."""
+                            rel_type: RelationshipType) -> List[Relationship]:
+        """
+        Creates relationships. 
+        For N-N: Creates the Junction Table and TWO 1-N relationships.
+        Returns a list of created relationships.
+        """
         source = self.get_table(source_table_id)
         target = self.get_table(target_table_id)
         
         if not source or not target:
             raise ValueError("Source or Target table not found.")
 
-        # Create the relationship object
-        new_rel = Relationship(source, target, rel_type)
-        self.relationships.append(new_rel)
+        created_rels = []
 
-        # Automatically add FK columns based on type
-        self.update_relationship_foreign_keys(new_rel)
+        if rel_type == RelationshipType.MANY_TO_MANY:
+            # --- Logic for N-N ---
+            # 1. Create Junction Table
+            junction_name = f"{source.name}_{target.name}"
+            
+            # Avoid duplicate table creation
+            if self.find_table_by_name(junction_name):
+                 raise ValueError(f"Junction table '{junction_name}' already exists.")
+
+            junction_table = self.create_table(junction_name)
+            
+            # Position it nicely between source and target
+            junction_table.position_x = (source.position_x + target.position_x) / 2
+            junction_table.position_y = (source.position_y + target.position_y) / 2 + 60
+
+            # 2. Create Rel 1: Source -> Junction (1-N)
+            rel1 = Relationship(source, junction_table, RelationshipType.ONE_TO_MANY)
+            self.relationships.append(rel1)
+            self.update_relationship_foreign_keys(rel1)
+            created_rels.append(rel1)
+
+            # 3. Create Rel 2: Target -> Junction (1-N)
+            rel2 = Relationship(target, junction_table, RelationshipType.ONE_TO_MANY)
+            self.relationships.append(rel2)
+            self.update_relationship_foreign_keys(rel2)
+            created_rels.append(rel2)
+
+        else:
+            # --- Logic for 1-1 and 1-N ---
+            new_rel = Relationship(source, target, rel_type)
+            self.relationships.append(new_rel)
+            self.update_relationship_foreign_keys(new_rel)
+            created_rels.append(new_rel)
         
-        return new_rel
+        return created_rels
 
     def delete_relationship(self, rel_id: str) -> bool:
         """Deletes a relationship."""

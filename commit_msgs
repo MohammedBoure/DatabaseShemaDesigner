@@ -176,3 +176,11 @@ fix(controllers): enforce full canvas refresh on table add/edit operations
 - Update `TableController.add_new_table` and `edit_table` to use `_refresh_entire_canvas_view()` instead of partial updates.
 - Fix visual bug where tables rendered with incorrect geometry/styling immediately after creation.
 - Ensure relationships and foreign key columns are visually synchronized instantly without requiring a manual refresh.
+-----
+
+fix(ui): improve icon rendering and layout handling
+
+- Update `create_modern_icon` to support drawing overlays (e.g., zoom indicators) separately from the main emoji to prevent text clipping.
+- Resolve `AttributeError` in `mouseReleaseEvent` by tracking Space key state manually.
+- Add `source_db_path` initialization in `DatabaseSchema` to fix save errors.
+- Ensure database connection is closed before `ATTACH` operation in import logic to prevent locking issues.
