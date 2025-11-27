@@ -476,7 +476,26 @@ class DatabaseSchema:
                 self.tables[new_table.id] = new_table
 
             # Reconstruct Relationships logic would go here
-            # (Requires mapping IDs back to Table objects)
+            for r_data in data.get("relationships", []):
+                source_id = r_data["source_table_id"]
+                target_id = r_data["target_table_id"]
+                
+                # Find the table objects by ID
+                source_table = self.tables.get(source_id)
+                target_table = self.tables.get(target_id)
+                
+                if source_table and target_table:
+                    # Convert string type back to Enum
+                    rel_type = RelationshipType(r_data["type"])
+                    
+                    # Create relationship object directly (avoiding create_relationship to prevent duplicate FKs)
+                    new_rel = Relationship(source_table, target_table, rel_type)
+                    new_rel.id = r_data.get("id", str(uuid.uuid4()))
+                    
+                    # Try to link specific attributes if needed (Optional for visual only)
+                    # For now, just restoring the link is enough for the UI lines
+                    
+                    self.relationships.append(new_rel)
             
             self.file_path = path
             return True

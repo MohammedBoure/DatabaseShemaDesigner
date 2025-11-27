@@ -93,3 +93,11 @@ feat(models): integrate reverse engineering logic into DatabaseSchema
 - Enable populating the schema instance directly from an existing SQLite file.
 - Implement automatic mapping from SQLite types to internal `DataType` enum.
 - Add comprehensive test case in `test_schema_full.py` to verify importing tables and columns from a legacy database.
+-----
+
+fix(persistence): implement relationship reconstruction in load_from_file
+
+- Deserialize relationship data from JSON in `DatabaseSchema.load_from_file`.
+- Resolve source and target tables by their IDs to re-link connections.
+- Re-instantiate `Relationship` objects to ensure schema links are restored.
+- Fix issue where relationship lines would disappear after reloading a saved project.
