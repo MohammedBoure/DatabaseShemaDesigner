@@ -1,6 +1,9 @@
-fix(persistence): implement relationship reconstruction in load_from_file
+feat(controllers): implement SQLController with type hinting and error handling
 
-- Deserialize relationship data from JSON in `DatabaseSchema.load_from_file`.
-- Resolve source and target tables by their IDs to re-link connections.
-- Re-instantiate `Relationship` objects to ensure schema links are restored.
-- Fix issue where relationship lines would disappear after reloading a saved project.
+- Add explicit type hinting for `DatabaseSchema` to improve IDE support.
+- Implement `refresh_sql` to generate scripts from the model and update the UI.
+- Implement `execute_query_from_ui` to handle query execution flow:
+  1. Retrieve text from UI.
+  2. Sync schema to temp DB.
+  3. Execute query via Model.
+  4. Return results or handle errors.
