@@ -224,8 +224,10 @@ class QueryExecutorDialog(QDialog):
         self.table_results.blockSignals(False)
 
     def add_empty_row(self):
-        """Adds a blank row for new data"""
-        if not self.edit_mode: return
+        """Adds a blank row for new data and initializes the QTableWidgetItems."""
+        if not self.edit_mode: 
+            # Optionally show an error message if not in edit mode
+            return
         
         self.table_results.blockSignals(True)
         row = self.table_results.rowCount()
@@ -233,14 +235,25 @@ class QueryExecutorDialog(QDialog):
         self.new_rows.append(row) # Track this is a new row
         
         # Fill with empty items so they are editable
-        for c in range(self.table_results.columnCount()):
+        num_columns = self.table_results.columnCount() # Get the current number of columns
+        
+        for c in range(num_columns):
+            # 1. Create the QTableWidgetItem
             item = QTableWidgetItem("")
+            
+            # 2. Set item background (optional, but helpful to highlight new rows)
+            # Using a light blue color to clearly distinguish new, unsaved data
+            item.setBackground(QColor("#d9e7ff")) 
+            
+            # 3. Insert the item into the new cell
             self.table_results.setItem(row, c, item)
             
         self.table_results.blockSignals(False)
-        # Scroll to bottom
+        
+        # Scroll to bottom and set focus to the first cell
         self.table_results.scrollToBottom()
-
+        self.table_results.setCurrentCell(row, 0)
+        
     def mark_row_deleted(self):
         """Marks the selected row for deletion"""
         if not self.edit_mode: return

@@ -708,15 +708,29 @@ class DatabaseSchema:
             print("[Error] No target path specified for saving DB.")
             return False
 
+        # 1. GUARANTEE ENGINE INITIALIZATION: 
+        #    If no engine is active (e.g., after loading a JSON or on startup), 
+        #    create one and apply the current schema/data state to it.
+        if not self.engine:
+            try:
+                self.create_temporary_database()
+                # Applying schema creates the empty tables ready for data backup/insertion
+                self.apply_schema_to_temp_db() 
+            except Exception as e:
+                print(f"[Error] Failed to initialize engine for save: {e}")
+                return False
+        
+        # Double check after attempt
         if not self.engine or not self.engine.conn:
-            print("[Error] No active database engine.")
+            print("[Error] No active database engine after initialization attempt.")
             return False
 
         try:
-            # 1. Connect to the target file
+            # 2. Connect to the target file
             dest_conn = sqlite3.connect(path)
             
-            # 2. Backup memory DB to file (This overwrites the file with current state)
+            # 3. Backup memory DB to file (This overwrites the file with current state)
+            # This handles schema and all data currently loaded in self.engine.conn
             self.engine.conn.backup(dest_conn)
             
             dest_conn.close()
@@ -726,7 +740,7 @@ class DatabaseSchema:
         except Exception as e:
             print(f"[Error] Failed to save database: {e}")
             return False
-        
+                    
     def refresh_schema_from_memory(self) -> bool:
         """
         Re-reads the schema from the active in-memory engine.

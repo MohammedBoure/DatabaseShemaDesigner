@@ -204,3 +204,13 @@ This commit introduces the full interactive SQL Terminal feature (black screen c
 - **Execution Flow:** Refactored `execute_terminal_command` to correctly distinguish between DDL/DML (executed via `executescript` as a block) and multiple sequential `SELECT` statements (executed individually) to resolve the fatal "You can only execute one statement at a time" error when complex blocks were entered.
 - **DDL Syntax:** Fixed quoting bug in `generate_create_table_sql` where SQL functions (`datetime('now')`, `CURRENT_TIMESTAMP`) were incorrectly wrapped in single quotes, preventing table creation.
 - **UI Styling:** Resolved visual glitches in zoom icons by using an overlay rendering technique to prevent text collision.
+-----
+
+feat: Ensure DB engine is initialized before saving to SQLite
+
+This commit resolves the issue where saving the database schema or data fails with "[Error] No active database engine."
+
+The `DatabaseSchema.save_to_sqlite` method now explicitly checks if `self.engine` is initialized. If the engine is missing (e.g., after loading a JSON project or on initial run), it creates a temporary in-memory engine and applies the current schema before proceeding with the backup operation.
+
+**Changes in models/database_schema.py:**
+- Modified `save_to_sqlite` to call `self.create_temporary_database()` and `self.apply_schema_to_temp_db()` if `self.engine` is None.
